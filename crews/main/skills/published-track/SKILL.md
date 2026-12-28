@@ -14,6 +14,8 @@ metadata:
 
 统一管理所有平台（微信公众号、微信视频号、知乎、抖音、快手、小红书、微博、今日头条、掘金、Twitter/X、Facebook、Instagram、TikTok、YouTube、Pinterest、Threads）的发布记录与互动数据。
 
+> **发布中心例外**：通过 `publish-center` 提交的任务按服务端 `targetId` 在 `~/.openclaw/publish-center/receipts/` 保存独立回执，由 `publish-center receipts` 同步。不要再为这些目标调用 `record.sh`；旧表按 `(source_folder, publish_date)` 去重，同稿同日多账号会覆盖，且不回写旧库是本轮出口切换的明确边界。
+
 > 企业微信朋友圈不纳入追踪记录（无公开 URL、互动数据无法自动获取、运营复盘价值低），发布后不调 `record.sh`。
 
 ---

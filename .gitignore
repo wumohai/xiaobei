@@ -8,7 +8,10 @@ browser/data/*.xpi
 browser/data/*.mmdb.json
 
 # default ignore
-/test/
+/test/*
+!/test/publish-center/
+/test/publish-center/*
+!/test/publish-center/test_publish_center.py
 /shelf/
 /workspace.xml
 /tmp

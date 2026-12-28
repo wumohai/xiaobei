@@ -10,6 +10,9 @@ relay：RELAY_BASE_URL + OFB_KEY 来自 daemon.env（entrypoint 注入）。
 relay 端点：POST {RELAY_BASE_URL}/api/v1/wx-mp/publish
   multipart：markdown + wechat_app_id + wechat_app_secret + theme? + images?*
   响应包络：{ success, data: { media_id?, article_url? }, error }
+
+发布中心模式：配置了 PUBLISH_CENTER_URL 或 PUBLISH_CENTER_API_KEY 时，本脚本
+拒绝运行；公众号稿件必须走 `publish-center`，避免旧的 relay 出口与新链路双发。
 """
 
 from __future__ import annotations
@@ -82,6 +85,13 @@ def die(msg: str) -> None:
 
 def log(msg: str) -> None:
     print(f">>> {msg}", flush=True)
+
+
+def publish_center_configured() -> bool:
+    return any(
+        os.environ.get(name, "").strip()
+        for name in ("PUBLISH_CENTER_URL", "PUBLISH_CENTER_API_KEY")
+    )
 
 
 # ── 凭据 ─────────────────────────────────────────────────────────────────────
@@ -493,6 +503,13 @@ def main() -> None:
     )
     parser.add_argument("--account", default=None, help="指定公众号 alias（缺省用 accounts.json 的 default）")
     args = parser.parse_args()
+
+    if publish_center_configured():
+        die(
+            "检测到 PUBLISH_CENTER_URL / PUBLISH_CENTER_API_KEY，发布出口已切换到多平台发布中心。\n"
+            "  本脚本已拒绝直连旧 relay，避免同一稿件重复发送。\n"
+            "  请改用 publish-center accounts 查账号，再按目标预检、确认并提交；回执用 publish-center receipts 查询。"
+        )
 
     md_path = Path(args.markdown_file).resolve()
     if not md_path.is_file():
