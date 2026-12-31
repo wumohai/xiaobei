@@ -7,8 +7,6 @@ description: 通过 relay 将 Markdown 排版并推送到微信公众号草稿�
 
 > 本文是 `expert-wx-mp` 专家包内的工具说明书，不独立出现在技能列表中。由相关 Workflow 指引调用。
 
-> **发布出口切换**：运行环境一旦配置 `PUBLISH_CENTER_URL` 或 `PUBLISH_CENTER_API_KEY`，本工具会拒绝运行。此时所有多账号发布只走 `publish-center`（见该技能 SKILL.md），不要在配置发布中心后继续用 relay 直发，避免新旧通路重复发送。未配置发布中心的环境保持原有行为。
-
 将 Markdown 稿件排版并推送到微信公众号草稿箱（经 relay，凭据按请求透传）。
 
 ---

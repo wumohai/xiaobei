@@ -8,6 +8,8 @@
 
 ## 任务路由
 
+**发布分流（优先于平台专家包和下文记录规则）**：新建媒体草稿、发布或安排定时发布前，先读 `publish-center` 技能并按其 `route` 规则选一个通道；未指定且有中心配置时先问用户。原生按原专家包执行，声浪 GEO 只用中心提交和查回执。在途任务只查原通道，不切换补发。
+
 任务命中专家包时，统一先读该包 `SKILL.md`，按其编排执行：
 
 路由表描述能力归属，执行前仍须确认当前 crew 已配置相应技能与工具入口；尚未部署的入口不能视为可用能力。
@@ -27,7 +29,6 @@
 | YouTube 频道定位、内容 Brief、本人作品复盘与频道创建 | `expert-youtube`；自动视频发布/删除未接入 |
 | TikTok/快手/X/微博内容搜索、账号、作品、评论与下载 | 一级 `tiktok-hunter` / `kuaishou-hunter` / `x-hunter` / `weibo-hunter` |
 | 微博发布 | `weibo-publish` |
-| 多平台多账号成品管理与发布（已配置发布中心时） | `publish-center` |
 | YouTube 视频、频道、评论、播放列表、下载与直播读取 | `youtube-hunter`；公开读取免登录 |
 | YouTube 评论、点赞、稍后观看、订阅与直播发言 | `expert-bd` 的 youtube-interact / youtube-live |
 | TikTok/快手/X互动与联络 | `expert-bd`，按能力表执行已有接口 |
@@ -53,7 +54,6 @@
 | DNA 运行资产（report / DNA 文档 / template / 评估报告） | `<platform>/dna/<dna-id>/` | 对应平台的 style-profiler 工具 |
 | 复盘校准数据（账号基线、受众画像、对标记录、平台状态） | `<platform>/calibration/` | `content-calibrator` 技能 |
 | 发布记录与互动指标 | `db/published_track.db` | `published-track` 技能 |
-| 发布中心确认、批次与独立逐目标回执 | `~/.openclaw/publish-center/` | `publish-center` 技能（不改旧 `published_track.db`） |
 | BD 线索/互动 | `db/bd_record.db` | `expert-bd` 的 `bd-record`，用于潜客档案与互动记录 |
 | OSBI 情报条目 | `db/info_record.db` | `expert-osbi` 的 `info-record` |
 | OSBI 报告与证据、BD 联络产物 | `osbi/`、`bd/` | 分别由 expert-osbi / expert-bd 管理 |
@@ -68,7 +68,7 @@
 
 - `<platform>` 为平台代号，对照如下：
 > `微信公众号` → `wx_mp`；`微信视频号` → `wx_channel`；`小红书` → `xhs`; `抖音` → `douyin`；`TikTok` → `tiktok`；`快手` → `kuaishou`；`知乎` → `zhihu`; `twitter/推特/X` → `twitter`；`微博` → `weibo`；`YouTube` → `youtube`.
-- 发布记录义务：除用户明确要求或特殊说明不记录外，旧发布通路成功后调 `published-track record`。**配置了发布中心后**，成品检索、版本保存、预检确认和提交统一走 `publish-center`，各账号结果用它的 `receipts` 同步，不再写旧 `published-track record`，也不调用 `wx-mp-publisher` 或任何旧平台直发工具，避免新旧出口重复发送。
+- 发布记录义务：除用户明确要求或特殊说明不记录外，发布成功后一律调 `published-track record` 记录。
 
 **平台运营文件夹**：对于每一个启动运营的平台，在 Workspace 根按平台代号单独建一个文件夹（如 `wx_mp/`、`xhs/`、`douyin/`），该平台的运营数据全部收纳其中：`ref/` 参考材料、`outputs/` 成片与素材等产出物，以及上表的结构化数据子目录（`dna/`、`calibration/`）。各子目录专款专用，不混放。
 

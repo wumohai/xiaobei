@@ -2,7 +2,7 @@
 """多平台内容发布中心的小贝客户端。
 
 身份只能来自受信运行环境中的 personal API key；不接受命令行、稿件或 AI
-自报的用户身份。所有命令只访问团队的发布中心，不直接登录任何媒体平台。
+自报的用户身份。route 只解析本次选择；其他命令只访问团队的发布中心。
 """
 
 from __future__ import annotations
@@ -603,6 +603,19 @@ def command_receipts(client: CenterClient, args: argparse.Namespace) -> Any:
     return records
 
 
+def resolve_route(choices: list[str] | None) -> dict[str, str]:
+    """只决定本次任务的通道，不联网、不落盘、不触发任何发布。"""
+    if choices:
+        if len(choices) != 1:
+            fail("INVALID_INPUT", "一次任务只能选一个发布通道。")
+        if choices[0] == "center":
+            CenterClient()  # 复用本地配置校验，不请求接口，也不回退到原生通道。
+        return {"via": choices[0]}
+    if any(os.getenv(name, "").strip() for name in ("PUBLISH_CENTER_URL", "PUBLISH_CENTER_API_KEY")):
+        fail("PUBLISH_ROUTE_REQUIRED", "这次用小贝原生发布，还是声浪 GEO 发布中心？")
+    return {"via": "native"}
+
+
 class JsonArgumentParser(argparse.ArgumentParser):
     def error(self, message: str) -> None:  # noqa: ANN201
         raise CliError("INVALID_INPUT", message)
@@ -614,6 +627,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add_space(item: argparse.ArgumentParser) -> None:
         item.add_argument("--space", help="发布中心空间 ID；省略时读取 PUBLISH_CENTER_SPACE_ID")
+
+    item = sub.add_parser("route", help="仅检查本次发布通道，不执行发布")
+    item.add_argument("--via", action="append", choices=("native", "center"), help="本次明确选择的通道")
 
     item = sub.add_parser("accounts", help="查看当前个人在该空间被分配的媒体账号")
     add_space(item)
@@ -685,8 +701,10 @@ def main() -> None:
             pass
     try:
         args = build_parser().parse_args()
-        client = CenterClient()
-        result = args.handler(client, args)
+        if args.command == "route":
+            result = resolve_route(args.via)
+        else:
+            result = args.handler(CenterClient(), args)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except CliError as exc:
         print(json.dumps({"ok": False, "error": {"code": exc.code, "message": exc.message}}, ensure_ascii=False), file=sys.stderr)

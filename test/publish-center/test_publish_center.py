@@ -328,29 +328,76 @@ class PublishCenterClientTests(unittest.TestCase):
             self.assertIn("正文第二版", article["body"])
             self.assertEqual(article["media"], ["media-1", "media-2"])
 
-    def test_legacy_wx_relay_script_refuses_dual_publish_when_center_configured(self):
+    def test_route_is_explicit_per_request_and_never_sends_or_changes_defaults(self):
+        with MockCenter(lambda call: (500, {})) as center:
+            for args, url, key, expected in [
+                ([], "", "", "native"),
+                (["--via", "center"], "", "", "PUBLISH_CENTER_NOT_CONFIGURED"),
+                ([], center.url, KEY, "PUBLISH_ROUTE_REQUIRED"),
+                (["--via", "native"], center.url, KEY, "native"),
+                (["--via", "center"], center.url, KEY, "center"),
+                ([], center.url, KEY, "PUBLISH_ROUTE_REQUIRED"),
+                ([], center.url, "", "PUBLISH_ROUTE_REQUIRED"),
+                ([], "", KEY, "PUBLISH_ROUTE_REQUIRED"),
+                (["--via", "center"], center.url, "", "PUBLISH_CENTER_KEY_MISSING"),
+                (["--via", "center"], "http://example.test", KEY, "PUBLISH_CENTER_URL_INVALID"),
+                (["--via", "native"], "http://example.test", "", "native"),
+                (["--via", "both"], center.url, KEY, "INVALID_INPUT"),
+                (["--via", "center", "--via", "native"], center.url, KEY, "INVALID_INPUT"),
+            ]:
+                with self.subTest(args=args, url=url, expected=expected):
+                    result = self.run_cli(["route", *args], url, key)
+                    self.assertNotIn(KEY, result.stdout + result.stderr)
+                    if expected in ("native", "center"):
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(json.loads(result.stdout)["via"], expected)
+                    else:
+                        self.assertEqual(result.returncode, 1)
+                        self.assertEqual(json.loads(result.stderr)["error"]["code"], expected)
+            self.assertEqual(center.calls, [])
+            self.assertFalse(self.state.exists())
+
+    def test_original_wx_draft_requires_explicit_native_only_when_center_present(self):
         markdown = self.work / "article.md"
         markdown.write_text("---\ntitle: 测试\n---\n\n正文\n", encoding="utf-8")
-        env = clean_env(
-            {
-                "PUBLISH_CENTER_URL": "https://center.example.test",
-                "PUBLISH_CENTER_API_KEY": KEY,
-                "RELAY_BASE_URL": "http://127.0.0.1:1",
-                "OFB_KEY": "must-not-be-used",
-            }
-        )
-        result = subprocess.run(
-            [sys.executable, str(WX_SCRIPT), str(markdown)],
-            cwd=self.work,
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=20,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("拒绝直连旧 relay", result.stderr)
-        self.assertNotIn(KEY, result.stdout + result.stderr)
+        credentials = self.work / ".openclaw" / "wx-mp-publisher" / "accounts.json"
+        credentials.parent.mkdir(parents=True)
+        credentials.write_text(json.dumps({"accounts": [
+            {"alias": "test", "appId": "fake-id", "appSecret": "fake-secret"},
+        ]}), encoding="utf-8")
+
+        def responder(call):
+            return 200, {"success": True, "data": {"media_id": "test-draft"}}
+
+        with MockCenter(responder) as relay, MockCenter(lambda call: (500, {})) as center:
+            def invoke(config, *flags):
+                result = subprocess.run(
+                    [sys.executable, str(WX_SCRIPT), str(markdown), "--account", "test", *flags],
+                    cwd=self.work,
+                    env=clean_env({
+                        "HOME": str(self.work), "USERPROFILE": str(self.work),
+                        "RELAY_BASE_URL": relay.url, "OFB_KEY": "fake-key", **config,
+                    }),
+                    capture_output=True, text=True, encoding="utf-8", timeout=20,
+                )
+                self.assertNotIn(KEY, result.stdout + result.stderr)
+                return result
+
+            both = {"PUBLISH_CENTER_URL": center.url, "PUBLISH_CENTER_API_KEY": KEY}
+            for config in (both, {"PUBLISH_CENTER_URL": center.url}, {"PUBLISH_CENTER_API_KEY": KEY}):
+                result = invoke(config)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("--native", result.stderr)
+            self.assertEqual(relay.calls, [])
+            for config, flags in (({}, []), (both, ["--native"])):
+                result = invoke(config, *flags)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                receipt = json.loads(result.stdout.splitlines()[-1])
+                self.assertEqual(receipt["status"], "draft_created")
+                self.assertFalse(receipt["published"])
+            self.assertNotEqual(invoke(both).returncode, 0)
+            self.assertEqual([c["path"] for c in relay.calls], ["/api/v1/wx-mp/publish"] * 2)
+            self.assertEqual(center.calls, [])
 
 
 if __name__ == "__main__":
