@@ -9,6 +9,7 @@ browser/data/*.mmdb.json
 
 # default ignore
 /test/*
+!/test/codex-mcp/
 !/test/publish-center/
 /test/publish-center/*
 !/test/publish-center/test_publish_center.py
